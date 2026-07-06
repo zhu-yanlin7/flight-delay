@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>首都航空 · 航班延误旅客流失分析</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #f0f4f8;
+  --card: #fff;
+  --text: #1a2332;
+  --text2: #5a6d80;
+  --text3: #8fa0b4;
+  --blue: #D4213D;
+  --blue-light: #e8405a;
+  --teal: #C89B3C;
+  --teal-light: #d4a84f;
+  --brand-dark: #8B1A2B;
+  --red: #ef4444;
+  --red-light: #f87171;
+  --green: #10b981;
+  --gold: #f59e0b;
+  --gold-light: #fbbf24;
+  --nav-bg: #fff;
+  --border: #e5e7eb;
+  --shadow: 0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,.08);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{font-size:16px}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  padding-bottom:calc(72px + var(--safe-bottom));
+}
+
+/* Header */
+.header{
+  background:linear-gradient(135deg,#1a0a0e 0%,#2d1520 40%,#5a1a2a 100%);
+  color:#fff;
+  padding:20px 16px 24px;
+  position:relative;
+  overflow:hidden;
+}
+.header::after{
+  content:'';position:absolute;
+  top:-60px;right:-80px;
+  width:200px;height:200px;
+  background:rgba(255,255,255,.03);
+  border-radius:50%;
+}
+.header-top{
+  display:flex;align-items:center;justify-content:space-between;
+  position:relative;z-index:1;
+}
+.header-logo{
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:500;
+  letter-spacing:.5px;opacity:.8;
+}
+.header-logo svg{width:20px;height:20px}
+.header-title{
+  font-size:20px;font-weight:700;
+  margin-top:16px;position:relative;z-index:1;
+  letter-spacing:-.3px;
+}
+.header-sub{
+  font-size:12px;opacity:.65;margin-top:4px;
+  position:relative;z-index:1;
+}
+.header-update{
+  font-size:11px;opacity:.5;margin-top:2px;
+  position:relative;z-index:1;
+}
+
+/* Upload Zone */
+.upload-zone{
+  margin:-12px 16px 0;
+  position:relative;z-index:2;
+}
+.upload-card{
+  background:var(--card);
+  border-radius:var(--radius);
+  padding:16px;
+  box-shadow:var(--shadow-lg);
+  display:flex;align-items:center;gap:12px;
+  cursor:pointer;
+  transition:transform .15s;
+  border:1.5px dashed var(--border);
+}
+.upload-card:active{transform:scale(.98)}
+.upload-card.has-data{border-color:var(--teal);border-style:solid}
+.upload-icon{
+  width:44px;height:44px;border-radius:12px;
+  background:#fef2f2;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.upload-icon svg{width:22px;height:22px;color:var(--blue)}
+.upload-info{flex:1;min-width:0}
+.upload-title{font-size:15px;font-weight:600}
+.upload-desc{font-size:12px;color:var(--text3);margin-top:2px}
+.upload-status{
+  font-size:12px;color:var(--teal);font-weight:500;
+  white-space:nowrap;
+}
+
+/* Section */
+.section{padding:16px 16px 0}
+.section-title{
+  font-size:14px;font-weight:700;
+  color:var(--text2);
+  margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.section-title::before{
+  content:'';width:3px;height:14px;
+  background:var(--blue);border-radius:2px;
+}
+.section:last-of-type{padding-bottom:16px}
+
+/* KPI Cards */
+.kpi-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.kpi-card{
+  background:var(--card);
+  border-radius:var(--radius-sm);
+  padding:14px;
+  box-shadow:var(--shadow);
+}
+.kpi-label{font-size:11px;color:var(--text3);margin-bottom:4px}
+.kpi-value{
+  font-size:22px;font-weight:800;
+  letter-spacing:-.5px;
+}
+.kpi-value.pos{color:var(--red)}
+.kpi-value.neg{color:var(--green)}
+.kpi-value.zero{color:var(--text2)}
+.kpi-sub{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* Route Best List */
+.route-list{display:flex;flex-direction:column;gap:8px}
+.route-card{
+  background:var(--card);
+  border-radius:var(--radius-sm);
+  padding:14px;
+  box-shadow:var(--shadow);
+  border-left:3px solid transparent;
+  transition:all .2s;
+}
+.route-card.highlight{border-left-color:var(--gold)}
+.route-card:active{background:#f8fafc}
+.route-top{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:6px;
+}
+.route-name{
+  font-size:15px;font-weight:700;
+  letter-spacing:.5px;
+}
+.route-badge{
+  font-size:10px;padding:3px 8px;border-radius:20px;
+  font-weight:600;
+}
+.route-badge.high{background:#fef3c7;color:#92400e}
+.route-badge.mid{background:#e0e7ff;color:#3730a3}
+.route-badge.low{background:#f3f4f6;color:#6b7280}
+
+.route-range{
+  font-size:12px;color:var(--text2);margin-bottom:4px;
+}
+.route-range strong{color:var(--gold)}
+.route-net{
+  font-size:18px;font-weight:800;
+  display:inline-block;margin-right:8px;
+}
+.route-net.pos{color:var(--red)}
+.route-net.neg{color:var(--green)}
+.route-net.zero{color:var(--text2)}
+.route-dir{font-size:11px;color:var(--text3)}
+.route-detail{
+  display:flex;gap:12px;margin-top:8px;
+  font-size:11px;color:var(--text3);
+}
+.route-suggestion{
+  font-size:11px;margin-top:6px;
+  padding:6px 10px;border-radius:6px;
+  background:#f8fafc;
+}
+
+/* Detail Table */
+.table-wrap{
+  background:var(--card);
+  border-radius:var(--radius-sm);
+  overflow-x:auto;
+  box-shadow:var(--shadow);
+  -webkit-overflow-scrolling:touch;
+}
+table{
+  width:100%;border-collapse:collapse;
+  font-size:12px;white-space:nowrap;
+}
+thead th{
+  background:#f8fafc;
+  padding:10px 8px;
+  text-align:left;
+  font-weight:600;font-size:11px;
+  color:var(--text2);
+  position:sticky;top:0;
+  border-bottom:1px solid var(--border);
+}
+tbody td{padding:10px 8px;border-bottom:1px solid #f3f4f6}
+tbody tr:active{background:#f8fafc}
+td.pos{color:var(--red);font-weight:600}
+td.neg{color:var(--green);font-weight:600}
+
+/* Bottom Nav */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--nav-bg);
+  border-top:1px solid var(--border);
+  display:flex;
+  z-index:100;
+  padding-bottom:var(--safe-bottom);
+  box-shadow:0 -1px 6px rgba(0,0,0,.04);
+}
+.nav-item{
+  flex:1;display:flex;
+  flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:8px 4px;
+  cursor:pointer;
+  color:var(--text3);
+  transition:color .2s;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+.nav-item.active{color:var(--blue)}
+.nav-item svg{width:22px;height:22px;margin-bottom:2px}
+.nav-label{font-size:10px;font-weight:500}
+
+/* Tab panels */
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* Empty / Loading */
+.empty-state{
+  text-align:center;padding:40px 20px;
+  color:var(--text3);font-size:13px;
+}
+.empty-icon{font-size:48px;margin-bottom:12px;opacity:.6}
+
+/* Flight selector chips */
+.chip-row{
+  display:flex;flex-wrap:wrap;gap:6px;
+  padding:0 16px;margin-top:12px;
+}
+.chip{
+  font-size:11px;padding:6px 12px;border-radius:20px;
+  background:var(--card);border:1px solid var(--border);
+  cursor:pointer;user-select:none;
+  transition:all .15s;
+  white-space:nowrap;
+}
+.chip:active{transform:scale(.95)}
+.chip.selected{
+  background:var(--blue);color:#fff;border-color:var(--blue);
+}
+
+/* Filter row */
+.filter-row{
+  display:flex;gap:6px;padding:8px 16px;
+  flex-wrap:wrap;
+}
+.filter-btn{
+  font-size:11px;padding:8px 14px;border-radius:8px;
+  border:1px solid var(--border);background:var(--card);
+  cursor:pointer;user-select:none;font-weight:500;
+}
+.filter-btn:active{background:#f1f5f9}
+.filter-btn.active{
+  background:var(--blue);color:#fff;border-color:var(--blue);
+}
+
+/* Animations */
+@keyframes fadeInUp{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.anim-in{animation:fadeInUp .3s ease-out}
+
+/* Toast */
+.toast{
+  position:fixed;top:20px;left:50%;transform:translateX(-50%);
+  background:#1a2332;color:#fff;
+  padding:10px 20px;border-radius:20px;
+  font-size:13px;z-index:200;
+  pointer-events:none;
+  opacity:0;transition:opacity .3s;
+}
+.toast.show{opacity:1}
+
+/* Hide file input */
+#fileInput{display:none}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div style="position:absolute;top:-20px;right:-30px;opacity:.06;z-index:0">
+    <img src="data:image/png;base64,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" style="width:180px;height:auto;" alt="">
+  </div>
+  <div class="header-top">
+    <div class="header-logo">
+      <img src="data:image/png;base64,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" alt="首都航空" style="height:28px;width:auto;margin-right:8px;">
+      <span style="font-size:12px;opacity:.7">延误分析</span>
+    </div>
+    <span style="font-size:11px;opacity:.5" id="updateTime"></span>
+  </div>
+  <div class="header-title" id="headerTitle">旅客流失率分析</div>
+  <div class="header-sub">CAPITAL AIRLINES · 航班延误旅客流向</div>
+  <div class="header-update" id="headerSub"></div>
+</div>
+
+<div class="upload-zone">
+  <div class="upload-card" id="uploadCard" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+    </div>
+    <div class="upload-info">
+      <div class="upload-title" id="uploadTitle">上传 Excel 数据</div>
+      <div class="upload-desc" id="uploadDesc">支持 .xlsx / .xls 格式</div>
+    </div>
+    <div class="upload-status" id="uploadStatus"></div>
+  </div>
+</div>
+<input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleFile(event)">
+
+<!-- Tab: Dashboard -->
+<div class="tab-panel active" id="tab-dashboard">
+  <div class="section">
+    <div class="section-title">核心指标</div>
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-label">总记录数</div><div class="kpi-value zero">--</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均净流入</div><div class="kpi-value zero">--</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均退票人数</div><div class="kpi-value zero">--</div></div>
+      <div class="kpi-card"><div class="kpi-label">平均流入人数</div><div class="kpi-value zero">--</div></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">延误区间汇总</div>
+    <div class="table-wrap" id="rangeSummary"></div>
+  </div>
+</div>
+
+<!-- Tab: Route Suggestions -->
+<div class="tab-panel" id="tab-suggestions">
+  <div class="section">
+    <div class="section-title">航线最优调时建议 <span style="font-weight:400;font-size:11px;color:var(--text3)">(LCB评分)</span></div>
+    <div class="chip-row" id="flightChips"></div>
+    <div class="route-list" id="routeList"></div>
+  </div>
+</div>
+
+<!-- Tab: Detail Data -->
+<div class="tab-panel" id="tab-detail">
+  <div class="section">
+    <div class="section-title">明细数据</div>
+    <div class="filter-row" id="filterRow"></div>
+    <div class="table-wrap" id="detailTable"></div>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <div class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span class="nav-label">数据看板</span>
+  </div>
+  <div class="nav-item" data-tab="suggestions" onclick="switchTab('suggestions')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    <span class="nav-label">航线建议</span>
+  </div>
+  <div class="nav-item" data-tab="detail" onclick="switchTab('detail')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span class="nav-label">数据明细</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ===== CORE DATA PROCESSING ===== -->
+<script>
+// ─── Helpers ───
+function parseDelayMinutes(str) {
+  if (!str || str === '0m') return 0;
+  var h = 0, m = 0;
+  var hm = str.match(/(\d+)h/);
+  if (hm) h = parseInt(hm[1]);
+  var mm = str.match(/(\d+)m/);
+  if (mm) m = parseInt(mm[1]);
+  return h * 60 + m;
+}
+function delayRange(minutes) {
+  if (minutes <= 60) return '0-60分钟';
+  if (minutes <= 120) return '60-120分钟';
+  if (minutes <= 240) return '120-240分钟';
+  return '240分钟以上';
+}
+function bankersRound(num, decimals) {
+  var factor = Math.pow(10, decimals);
+  var scaled = num * factor;
+  var floored = Math.floor(scaled);
+  var remainder = scaled - floored;
+  if (remainder > 0.5) return (floored + 1) / factor;
+  if (remainder < 0.5) return floored / factor;
+  return (floored % 2 === 0 ? floored : floored + 1) / factor;
+}
+function getSuggestionText(r) {
+  if (r.平均净流入 > 20) return '★ 强烈建议：调时至' + r.延误区间 + '，预计可获得显著净流入';
+  if (r.平均净流入 > 5) return '▲ 建议：调时至' + r.延误区间 + '，预计可获得净流入';
+  if (r.平均净流入 > 0) return '○ 可考虑：调时至' + r.延误区间;
+  if (r.平均净流入 === 0) return '— 调时效果持平，请结合其他因素决策';
+  if (r.平均净流入 > -5) return '▽ 轻微净流出，谨慎调时';
+  return '✗ 净流出明显，不建议调时至此区间';
+}
+
+// ─── Data Processing ───
+function processExcelData(jsonData) {
+  var headers = jsonData[0];
+  var colMap = {};
+  for (var i = 0; i < headers.length; i++) {
+    var h = String(headers[i] || '').trim();
+    colMap[h] = i;
+  }
+  
+  var flightSet = {};
+  var flightData = [];
+  
+  for (var r = 1; r < jsonData.length; r++) {
+    var row = jsonData[r];
+    if (!row || !row[colMap['航班号']]) continue;
+    
+    var flight = String(row[colMap['航班号']]).trim();
+    var segment = String(row[colMap['航段']] || '').trim();
+    var delayStr = String(row[colMap['调时后延误时间']] || '0m').trim();
+    var delayMin = parseDelayMinutes(delayStr);
+    var range = delayRange(delayMin);
+    var refund = parseFloat(row[colMap['退票人数']]) || 0;
+    var inflow = parseFloat(row[colMap['旅客变化人数']]) || 0;
+    // inflow sign: positive = net inflow (more passengers)
+    
+    flightSet[flight] = true;
+    flightData.push({
+      '航班号': flight,
+      '航段': segment,
+      '延误区间': range,
+      '调时延误分钟': delayMin,
+      '退票人数': refund,
+      '流入人数': inflow,
+      '净流入': inflow
+    });
+  }
+  
+  // Group by segment + delay range → detail_data
+  var groupMap = {};
+  flightData.forEach(function(d) {
+    var key = d['航段'] + '|' + d['延误区间'];
+    if (!groupMap[key]) {
+      groupMap[key] = { '总退票': 0, '总流入': 0, '记录数': 0, '航班列表': [] };
+    }
+    groupMap[key]['总退票'] += d['退票人数'];
+    groupMap[key]['总流入'] += d['流入人数'];
+    groupMap[key]['记录数']++;
+    if (groupMap[key]['航班列表'].indexOf(d['航班号']) === -1) {
+      groupMap[key]['航班列表'].push(d['航班号']);
+    }
+  });
+  
+  var detailData = [];
+  Object.entries(groupMap).forEach(function(entry) {
+    var seg = entry[0].split('|')[0];
+    var rng = entry[0].split('|')[1];
+    var g = entry[1];
+    var n = g['记录数'];
+    var avgRefund = bankersRound(g['总退票'] / n, 1);
+    var avgInflow = bankersRound(g['总流入'] / n, 1);
+    var totalDiff = g['总流入'] - g['总退票'];
+    var avgNet = bankersRound(totalDiff / n, 1);
+    var netDir = totalDiff > 0 ? '净流入' : (totalDiff < 0 ? '净流出' : '平衡');
+    
+    detailData.push({
+      '航段': seg,
+      '延误区间': rng,
+      '记录数': n,
+      '平均退票人数': avgRefund,
+      '平均流入人数': avgInflow,
+      '平均净流入': avgNet,
+      '总退票人数': g['总退票'],
+      '总流入人数': g['总流入'],
+      '航班列表': g['航班列表'],
+      '净流入方向': netDir
+    });
+  });
+  
+  // Range summary
+  var rangeMap = {};
+  detailData.forEach(function(d) {
+    var rng = d['延误区间'];
+    if (!rangeMap[rng]) rangeMap[rng] = { '总退票': 0, '总流入': 0, '记录数': 0 };
+    rangeMap[rng]['总退票'] += d['总退票人数'];
+    rangeMap[rng]['总流入'] += d['总流入人数'];
+    rangeMap[rng]['记录数'] += d['记录数'];
+  });
+  
+  var rangeSummary = Object.entries(rangeMap).map(function(entry) {
+    var rng = entry[0];
+    var g = entry[1];
+    var n = g['记录数'];
+    var avgRefund = bankersRound(g['总退票'] / n, 1);
+    var avgInflow = bankersRound(g['总流入'] / n, 1);
+    var avgNet = bankersRound((g['总流入'] - g['总退票']) / n, 1);
+    var netDir = (g['总流入'] - g['总退票']) > 0 ? '净流入' : ((g['总流入'] - g['总退票']) < 0 ? '净流出' : '平衡');
+    return {
+      '延误区间': rng,
+      '记录数': n,
+      '平均退票人数': avgRefund,
+      '平均流入人数': avgInflow,
+      '平均净流入': avgNet,
+      '净流入方向': netDir
+    };
+  });
+  
+  // ─── LCB Route Best Scoring ───
+  var allAvgNets = detailData.map(function(d) { return d['平均净流入']; });
+  var avgNetMean = allAvgNets.reduce(function(s, v) { return s + v; }, 0) / allAvgNets.length;
+  var avgNetVariance = allAvgNets.reduce(function(s, v) {
+    var diff = v - avgNetMean;
+    return s + diff * diff;
+  }, 0) / allAvgNets.length;
+  var PENALTY_K = Math.max(Math.sqrt(avgNetVariance), 5);
+  
+  var routeBestMap = {};
+  detailData.forEach(function(d) {
+    var key = d['航段'];
+    if (!routeBestMap[key]) routeBestMap[key] = [];
+    routeBestMap[key].push(d);
+  });
+  
+  var routeBest = Object.entries(routeBestMap).map(function(entry) {
+    var candidates = entry[1];
+    var best = candidates.reduce(function(prev, curr) {
+      var scC = curr['平均净流入'] - PENALTY_K / Math.sqrt(curr['记录数']);
+      var scP = prev['平均净流入'] - PENALTY_K / Math.sqrt(prev['记录数']);
+      if (scC > scP) return curr;
+      if (scC < scP) return prev;
+      return curr['记录数'] > prev['记录数'] ? curr : prev;
+    });
+    var bestScore = best['平均净流入'] - PENALTY_K / Math.sqrt(best['记录数']);
+    return {
+      '航段': entry[0],
+      '建议调时幅度': best['延误区间'],
+      '预计净流入人数': best['平均净流入'],
+      '方向': best['净流入方向'],
+      '记录数': best['记录数'],
+      '置信度分数': bankersRound(bestScore, 1)
+    };
+  });
+  
+  return {
+    flight_list: Object.keys(flightSet).sort(),
+    flight_data: flightData,
+    detail_data: detailData,
+    range_summary: rangeSummary,
+    route_best: routeBest,
+    lcb_penalty_k: PENALTY_K
+  };
+}
+</script>
+
+<!-- ===== APP LOGIC ===== -->
+<script>
+// ─── State ───
+var allData = null;
+var currentFileName = '';
+var activeTab = 'dashboard';
+var selectedFlights = new Set();
+
+// ─── Init ───
+window.addEventListener('DOMContentLoaded', function() {
+  updateTime();
+});
+
+function updateTime() {
+  var now = new Date();
+  document.getElementById('updateTime').textContent = 
+    now.toLocaleString('zh-CN', {hour:'2-digit', minute:'2-digit'});
+}
+
+// ─── File Handling ───
+function handleFile(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  
+  showToast('正在解析 ' + file.name + '...');
+  
+  var reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      var data = new Uint8Array(evt.target.result);
+      var wb = XLSX.read(data, {type: 'array'});
+      var sheet = wb.Sheets[wb.SheetNames[0]];
+      var jsonData = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: null});
+      
+      var result = processExcelData(jsonData);
+      allData = result;
+      currentFileName = file.name;
+      
+      document.getElementById('uploadCard').classList.add('has-data');
+      document.getElementById('uploadTitle').textContent = '✓ 已加载';
+      document.getElementById('uploadDesc').textContent = file.name;
+      document.getElementById('uploadStatus').textContent = result.flight_data.length + '条记录';
+      document.getElementById('headerTitle').textContent = '延误航班旅客流失率分析';
+      document.getElementById('headerSub').textContent = file.name.replace(/\.(xlsx|xls)$/i,'').toUpperCase();
+      
+      selectedFlights.clear();
+      renderAll();
+      switchTab('dashboard');
+      showToast('加载完成：' + result.flight_data.length + '条记录');
+    } catch(err) {
+      showToast('解析失败：' + err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ─── Tab Switching ───
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(item) {
+    item.classList.toggle('active', item.dataset.tab === tab);
+  });
+  
+  if (tab === 'dashboard') renderDashboard();
+  if (tab === 'suggestions') renderSuggestions();
+  if (tab === 'detail') renderDetail();
+}
+
+// ─── Render All ───
+function renderAll() {
+  if (!allData) return;
+  renderDashboard();
+  renderSuggestions();
+  renderDetail();
+}
+
+// ─── Dashboard ───
+function renderDashboard() {
+  if (!allData) return;
+  
+  var fd = allData.flight_data;
+  var totalN = fd.length;
+  var totalInflow = fd.reduce(function(s,d){return s + d['流入人数'];},0);
+  var totalRefund = fd.reduce(function(s,d){return s + d['退票人数'];},0);
+  var avgInflow = bankersRound(totalInflow / totalN, 1);
+  var avgRefund = bankersRound(totalRefund / totalN, 1);
+  var avgNet = bankersRound((totalInflow - totalRefund) / totalN, 1);
+  
+  document.getElementById('kpiGrid').innerHTML = 
+    '<div class="kpi-card"><div class="kpi-label">总记录数</div><div class="kpi-value zero">' + totalN + '</div><div class="kpi-sub">条航班记录</div></div>' +
+    '<div class="kpi-card"><div class="kpi-label">平均净流入</div><div class="kpi-value ' + (avgNet>0?'pos':(avgNet<0?'neg':'zero')) + '">' + (avgNet>=0?'+':'') + avgNet + '</div><div class="kpi-sub">人/航班</div></div>' +
+    '<div class="kpi-card"><div class="kpi-label">平均退票人数</div><div class="kpi-value zero">' + avgRefund + '</div><div class="kpi-sub">人/航班</div></div>' +
+    '<div class="kpi-card"><div class="kpi-label">平均流入人数</div><div class="kpi-value zero">' + avgInflow + '</div><div class="kpi-sub">人/航班</div></div>';
+  
+  // Range summary
+  var rs = allData.range_summary;
+  var order = ['0-60分钟','60-120分钟','120-240分钟','240分钟以上'];
+  rs.sort(function(a,b){return order.indexOf(a['延误区间'])-order.indexOf(b['延误区间'])});
+  
+  var html = '<table><thead><tr><th>延误区间</th><th>记录数</th><th>平均退票</th><th>平均流入</th><th>平均净流入</th><th>方向</th></tr></thead><tbody>';
+  rs.forEach(function(r){
+    var nc = r['平均净流入']>0?'pos':(r['平均净流入']<0?'neg':'');
+    html += '<tr><td>' + r['延误区间'] + '</td><td>' + r['记录数'] + '</td><td>' + r['平均退票人数'] + '</td><td>' + r['平均流入人数'] + '</td><td class="' + nc + '">' + (r['平均净流入']>=0?'+':'') + r['平均净流入'] + '</td><td>' + r['净流入方向'] + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('rangeSummary').innerHTML = html;
+}
+
+// ─── Suggestions ───
+function renderSuggestions() {
+  if (!allData) {
+    document.getElementById('routeList').innerHTML = '<div class="empty-state"><div class="empty-icon">📂</div>请先上传 Excel 数据</div>';
+    return;
+  }
+  
+  // Flight chips
+  var flights = allData.flight_list;
+  var chipHtml = '';
+  flights.forEach(function(f){
+    var sel = selectedFlights.has(f) ? ' selected' : '';
+    chipHtml += '<span class="chip' + sel + '" onclick="toggleFlight(\'' + f + '\')">' + f + '</span>';
+  });
+  document.getElementById('flightChips').innerHTML = chipHtml;
+  
+  // Filter detail data by selected flights
+  var detailData = allData.detail_data;
+  var filtered = detailData;
+  if (selectedFlights.size > 0) {
+    filtered = detailData.filter(function(d){
+      return d['航班列表'].some(function(f){ return selectedFlights.has(f); });
+    });
+  }
+  
+  // LCB scoring
+  var kLCB = allData.lcb_penalty_k || 5;
+  var routeBest = {};
+  filtered.forEach(function(d){
+    var score = d['平均净流入'] - kLCB / Math.sqrt(d['记录数']);
+    if (!routeBest[d['航段']] || routeBest[d['航段']].score < score) {
+      routeBest[d['航段']] = Object.assign({}, d, {score: score});
+    }
+  });
+  
+  var recos = Object.values(routeBest);
+  recos.sort(function(a,b){ return b.score - a.score; });
+  
+  if (recos.length === 0) {
+    document.getElementById('routeList').innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div>当前筛选无匹配航线</div>';
+    return;
+  }
+  
+  var html = '';
+  recos.forEach(function(r){
+    var hl = r['平均净流入'] > 3 ? ' highlight' : '';
+    var nc = r['平均净流入'] > 0 ? 'pos' : (r['平均净流入'] < 0 ? 'neg' : 'zero');
+    var confLabel = r['记录数'] >= 10 ? '高' : (r['记录数'] >= 5 ? '中' : '低');
+    var confClass = r['记录数'] >= 10 ? 'high' : (r['记录数'] >= 5 ? 'mid' : 'low');
+    var sugText = getSuggestionText(r);
+    
+    html += '<div class="route-card' + hl + ' anim-in">' +
+      '<div class="route-top">' +
+        '<span class="route-name">' + r['航段'] + '</span>' +
+        '<span class="route-badge ' + confClass + '">可信度 ' + confLabel + '</span>' +
+      '</div>' +
+      '<div class="route-range">建议调时幅度：<strong>' + r['延误区间'] + '</strong> · 得分 ' + r.score.toFixed(1) + '</div>' +
+      '<span class="route-net ' + nc + '">' + (r['平均净流入']>=0?'+':'') + r['平均净流入'] + ' 人</span>' +
+      '<span class="route-dir">' + r['净流入方向'] + '</span>' +
+      '<div class="route-detail">' +
+        '<span>📉 退票 ' + r['平均退票人数'] + '</span>' +
+        '<span>📈 流入 ' + r['平均流入人数'] + '</span>' +
+        '<span>📊 ' + r['记录数'] + '条记录</span>' +
+      '</div>' +
+      '<div class="route-suggestion" style="color:' + (r['平均净流入']>0?'var(--red)':'var(--text2)') + '">' + sugText + '</div>' +
+    '</div>';
+  });
+  
+  document.getElementById('routeList').innerHTML = html;
+}
+
+function toggleFlight(flight) {
+  if (selectedFlights.has(flight)) {
+    selectedFlights.delete(flight);
+  } else {
+    selectedFlights.add(flight);
+  }
+  renderSuggestions();
+}
+
+// ─── Detail ───
+function renderDetail() {
+  if (!allData) {
+    document.getElementById('detailTable').innerHTML = '<div class="empty-state"><div class="empty-icon">📂</div>请先上传 Excel 数据</div>';
+    return;
+  }
+  
+  // Delay range filter
+  var ranges = ['全部','0-60分钟','60-120分钟','120-240分钟','240分钟以上'];
+  var filterHtml = '';
+  ranges.forEach(function(r){
+    var active = (currentFilter === r) || (!currentFilter && r === '全部');
+    filterHtml += '<span class="filter-btn' + (active?' active':'') + '" onclick="setFilter(\'' + r + '\')">' + r + '</span>';
+  });
+  document.getElementById('filterRow').innerHTML = filterHtml;
+  
+  var detailData = allData.detail_data;
+  if (currentFilter && currentFilter !== '全部') {
+    detailData = detailData.filter(function(d){ return d['延误区间'] === currentFilter; });
+  }
+  
+  var html = '<table><thead><tr><th>航段</th><th>延误区间</th><th>记录数</th><th>平均退票</th><th>平均流入</th><th>平均净流入</th><th>方向</th></tr></thead><tbody>';
+  detailData.forEach(function(d){
+    var nc = d['平均净流入'] > 0 ? 'pos' : (d['平均净流入'] < 0 ? 'neg' : '');
+    html += '<tr><td>' + d['航段'] + '</td><td>' + d['延误区间'] + '</td><td>' + d['记录数'] + '</td><td>' + d['平均退票人数'] + '</td><td>' + d['平均流入人数'] + '</td><td class="' + nc + '">' + (d['平均净流入']>=0?'+':'') + d['平均净流入'] + '</td><td>' + d['净流入方向'] + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('detailTable').innerHTML = html;
+}
+
+var currentFilter = null;
+function setFilter(f) {
+  currentFilter = (f === '全部') ? null : f;
+  renderDetail();
+}
+
+// ─── Toast ───
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(function(){ t.classList.remove('show'); }, 2000);
+}
+
+// ─── Keyboard reset ───
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape' && allData) {
+    selectedFlights.clear();
+    renderAll();
+    showToast('已重置筛选');
+  }
+});
+</script>
+
+</body>
+</html>
